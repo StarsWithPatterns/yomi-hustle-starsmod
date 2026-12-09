@@ -28,8 +28,7 @@ Tested with 1.11.0. Two things are patched for it:
   library's exact math, so online games against desktop players and desktop
   replays can drift.
 
-Mods: `.zip` files added on the page go into the `mods` folder the game
-already scans. Steam Workshop and mod.io downloads don't work on the web.
+Mods are not supported on the loader page for now.
 
 ## Adding a patch
 
