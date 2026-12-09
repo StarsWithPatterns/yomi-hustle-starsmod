@@ -36,10 +36,21 @@
 		@keyframes stars-rainbow { to { background-position: 200% center; } }
 		.mods-warning { color: #ffcc55; margin: 6px 0; }
 		a.btn { text-decoration: none; display: inline-block; }
-		#mod-url { flex: 1; min-width: 220px; padding: 9px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; }
 		#mod-list { padding-left: 18px; margin: 8px 0; }
 		#mod-list li { margin: 4px 0; }
 		#mod-list button { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
+		.tabs { display: flex; gap: 4px; border-bottom: 1px solid #333; margin: 20px 0 0; }
+		.tabs button { background: transparent; color: #aaa; border-radius: 6px 6px 0 0; padding: 9px 18px; }
+		.tabs button.active { background: #1c1c1f; color: #fff; border: 1px solid #333; border-bottom-color: #1c1c1f; margin-bottom: -1px; }
+		#ws-search { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; }
+		.ws-mod { background: #151517; border: 1px solid #2c2c30; border-radius: 8px; padding: 12px; margin: 10px 0; display: flex; gap: 12px; align-items: flex-start; }
+		.ws-mod img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
+		.ws-mod .ws-info { flex: 1; min-width: 0; }
+		.ws-mod .ws-title { font-weight: bold; color: #fff; }
+		.ws-mod .ws-meta { font-size: 12px; color: #888; margin: 2px 0 6px; }
+		.ws-mod .ws-desc { font-size: 14px; color: #bbb; margin: 0; line-height: 1.4; }
+		.ws-mod button { flex: none; padding: 8px 14px; font-size: 14px; }
+		.ws-mod button.installed { background: #2e7d4f; }
 	</style>
 </head>
 <body>
@@ -50,6 +61,12 @@
 		<h1>YOMI Hustle web loader</h1>
 		<p>This page runs the game from <b>your own copy</b>. It doesn't include any game files. Your file stays in this browser and isn't uploaded anywhere.</p>
 
+		<div class="tabs" role="tablist">
+			<button class="active" data-tab="tab-play" role="tab">Play</button>
+			<button data-tab="tab-workshop" role="tab">Workshop</button>
+		</div>
+
+		<div id="tab-play">
 		<div class="box">
 			<div><b>Game file:</b> <span id="game-name">none yet</span></div>
 			<p><small>In Steam, right-click the game, then pick Manage, then Browse local files. Choose <code>YourOnlyMoveIsHUSTLE.pck</code>. If there is no .pck, choose the <code>.exe</code> instead.</small></p>
@@ -73,12 +90,18 @@
 				<input type="file" id="workshop-folder" webkitdirectory directory multiple />
 				<a class="btn secondary" href="https://steamcommunity.com/app/2212330/workshop/" target="_blank" rel="noopener">Browse the Workshop</a>
 			</div>
-			<div class="row" style="margin-top:8px">
-				<input type="url" id="mod-url" placeholder="Paste a link to a mod .zip" />
-				<button class="secondary" id="mod-url-go">Download mod</button>
-			</div>
-			<p><small><b>Download from a link:</b> works with direct links to a <code>.zip</code> on sites that allow downloads from other pages, such as files in a GitHub repo. Google Drive share links are converted to downloads automatically, but some sites (including GitHub release downloads) block this; if so, download the file and use "Add mods". Steam Workshop links can't be downloaded this way; use the Workshop import below.</small></p>
 			<p><small><b>Workshop mods:</b> press Subscribe on a mod in the Workshop and let Steam download it. Then press "Import Steam Workshop mods" and pick the folder <code>Steam/steamapps/workshop/content/2212330</code> (on Windows, usually <code>C:\Program Files (x86)\Steam\steamapps\workshop\content\2212330</code>). Every mod zip in it gets added. Your browser may ask you to confirm the upload; nothing leaves your computer.</small></p>
+		</div>
+		</div>
+
+		<div id="tab-workshop" hidden>
+			<div class="box">
+				<div><b>Workshop</b></div>
+				<p class="mods-warning"><b>You MUST enable mods inside the game's settings</b>, or your mods won't load. After turning them on, restart the game.</p>
+				<p><small>Press Install to add a mod to your mods list. Installed mods load the next time you press Play.</small></p>
+				<input type="search" id="ws-search" placeholder="Search mods" />
+				<div id="ws-list"><p><small>Loading the Workshop...</small></p></div>
+			</div>
 		</div>
 
 		<div id="status"></div>
@@ -124,74 +147,115 @@
 			}
 		}
 
-		// Turns share links into direct download links where we know how.
-		function directModUrl(raw) {
-			const u = new URL(raw.trim());
-			if (/(^|\.)steamcommunity\.com$/.test(u.hostname)) {
-				throw new Error('Steam Workshop links can\'t be downloaded from a web page (Steam only gives Workshop files to the Steam app). Subscribe to the mod in Steam, then use "Import Steam Workshop mods".');
-			}
-			if (u.hostname === 'drive.google.com') {
-				const m = u.pathname.match(/\/file\/d\/([^/]+)/);
-				const id = m ? m[1] : u.searchParams.get('id');
-				if (id) return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
-			}
-			if (u.hostname === 'github.com') {
-				// github.com/<owner>/<repo>/blob/<ref>/<path> -> raw file
-				const m = u.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
-				if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
-			}
-			if (u.hostname.endsWith('dropbox.com')) {
-				u.searchParams.set('dl', '1');
-				return u.toString();
-			}
-			return u.toString();
+		// Tabs
+		for (const b of document.querySelectorAll('.tabs button')) {
+			b.addEventListener('click', () => {
+				for (const o of document.querySelectorAll('.tabs button')) {
+					o.classList.toggle('active', o === b);
+					$(o.dataset.tab).hidden = o !== b;
+				}
+				if (b.dataset.tab === 'tab-workshop') loadWorkshop();
+			});
 		}
 
-		function modNameFromUrl(url, res) {
-			const cd = res.headers.get('content-disposition') || '';
-			const m = cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
-			let name = m ? decodeURIComponent(m[1]) : decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
-			if (!name || name === 'download' || name === 'uc') name = 'mod';
-			if (!name.toLowerCase().endsWith('.zip')) name += '.zip';
-			return name.replace(/[\\/:*?"<>|]/g, '_');
-		}
+		// Workshop: lists the mods in workshop/mods.json. Each mod's "url" can
+		// be relative to that file or a full link to any host that allows
+		// downloads from other sites (CORS), such as raw.githubusercontent.com.
+		const WORKSHOP_INDEX = 'workshop/mods.json';
+		let workshop = null;
 
-		$('mod-url-go').addEventListener('click', async () => {
-			const raw = $('mod-url').value;
-			$('error').textContent = '';
-			if (!raw.trim()) return;
-			$('mod-url-go').disabled = true;
+		async function loadWorkshop() {
+			if (workshop) return renderWorkshop();
 			try {
-				let url;
-				try { url = directModUrl(raw); } catch (e) {
-					if (e instanceof TypeError) throw new Error('That doesn\'t look like a web link.');
-					throw e;
-				}
-				status('Downloading mod...');
-				let res;
-				try {
-					res = await fetch(url, { redirect: 'follow' });
-				} catch (e) {
-					throw new Error('That site doesn\'t allow downloads from other web pages, so the loader can\'t fetch it. Download the .zip yourself, then use "Add mods".');
-				}
-				if (!res.ok) throw new Error(`The download failed (${res.status} ${res.statusText}).`);
-				const blob = await res.blob();
-				const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
-				const text = new TextDecoder().decode(head).toLowerCase();
-				if (text.includes('<!doctype') || text.includes('<html')) {
-					throw new Error('That link opened a web page, not a .zip file. Use the direct download link for the file.');
-				}
-				const file = new File([blob], modNameFromUrl(res.url || url, res));
-				await WebportStorage.addMods([file]);
-				$('mod-url').value = '';
-				status(`Added ${file.name}.`);
-				await refresh();
+				const res = await fetch(WORKSHOP_INDEX, { cache: 'no-cache' });
+				if (!res.ok) throw new Error(`The Workshop list couldn't be loaded (${res.status}).`);
+				const base = new URL(WORKSHOP_INDEX, location.href);
+				workshop = ((await res.json()).mods || []).map((m) => ({
+					...m,
+					file: (m.file || m.url.split('/').pop()).replace(/[\\/:*?"<>|]/g, '_'),
+					href: new URL(m.url, base).href,
+					imageHref: m.image ? new URL(m.image, base).href : '',
+				}));
+				await renderWorkshop();
 			} catch (e) {
-				fail(e);
-			} finally {
-				$('mod-url-go').disabled = false;
+				workshop = null;
+				$('ws-list').innerHTML = '';
+				const p = document.createElement('p');
+				p.id = 'ws-error';
+				p.style.color = '#f77';
+				p.textContent = e.message || String(e);
+				$('ws-list').appendChild(p);
 			}
-		});
+		}
+
+		const fmtSize = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+		async function renderWorkshop() {
+			if (!workshop) return;
+			const installed = new Set((await WebportStorage.listMods()).map((m) => m.name));
+			const q = $('ws-search').value.trim().toLowerCase();
+			const list = $('ws-list');
+			list.textContent = '';
+			const shown = workshop.filter((m) => !q || [m.name, m.author, m.description].join(' ').toLowerCase().includes(q));
+			if (!shown.length) {
+				const p = document.createElement('p');
+				p.innerHTML = '<small></small>';
+				p.firstChild.textContent = workshop.length ? 'No mods match that search.' : 'The Workshop is empty for now.';
+				list.appendChild(p);
+			}
+			for (const m of shown) {
+				const card = document.createElement('div');
+				card.className = 'ws-mod';
+				if (m.imageHref) {
+					const img = document.createElement('img');
+					img.src = m.imageHref;
+					img.alt = '';
+					img.loading = 'lazy';
+					card.appendChild(img);
+				}
+				const info = document.createElement('div');
+				info.className = 'ws-info';
+				const title = document.createElement('div');
+				title.className = 'ws-title';
+				title.textContent = m.name;
+				const meta = document.createElement('div');
+				meta.className = 'ws-meta';
+				meta.textContent = [m.author && `by ${m.author}`, m.version && `v${m.version}`, m.size && fmtSize(m.size)].filter(Boolean).join(' · ');
+				const desc = document.createElement('p');
+				desc.className = 'ws-desc';
+				desc.textContent = m.description || '';
+				info.append(title, meta, desc);
+				const btn = document.createElement('button');
+				const isIn = installed.has(m.file);
+				btn.textContent = isIn ? 'Installed' : 'Install';
+				btn.title = isIn ? 'Press to download it again' : '';
+				if (isIn) btn.classList.add('installed');
+				btn.addEventListener('click', () => installWorkshopMod(m, btn));
+				card.append(info, btn);
+				list.appendChild(card);
+			}
+		}
+
+		async function installWorkshopMod(m, btn) {
+			$('error').textContent = '';
+			btn.disabled = true;
+			btn.textContent = 'Downloading...';
+			try {
+				let res;
+				try { res = await fetch(m.href); } catch (e) {
+					throw new Error(`${m.name} couldn't be downloaded. Its host may not allow downloads from other sites.`);
+				}
+				if (!res.ok) throw new Error(`${m.name} couldn't be downloaded (${res.status}).`);
+				const blob = await res.blob();
+				await WebportStorage.addMods([new File([blob], m.file)]);
+				status(`Installed ${m.name}. Remember to enable mods in the game's settings.`);
+				await refresh();
+			} catch (e) { fail(e); }
+			btn.disabled = false;
+			await renderWorkshop();
+		}
+
+		$('ws-search').addEventListener('input', () => renderWorkshop());
 
 		$('workshop-folder').addEventListener('change', async (ev) => {
 			const files = [...ev.target.files].filter((f) => f.name.toLowerCase().endsWith('.zip'));

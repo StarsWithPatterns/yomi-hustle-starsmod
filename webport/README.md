@@ -29,7 +29,9 @@ Tested with 1.11.0. Two things are patched for it:
   replays can drift.
 
 Mods: `.zip` files added on the page go into the `mods` folder the game
-already scans. Steam Workshop and mod.io downloads don't work on the web.
+already scans. Steam Workshop and mod.io downloads don't work on the web. The
+page's Workshop tab installs mods listed in `workshop/mods.json` (see
+`workshop/README.md`).
 
 ## Adding a patch
 
