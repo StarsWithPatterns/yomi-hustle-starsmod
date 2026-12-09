@@ -149,6 +149,22 @@ const WebportPck = (() => {
 		for (const [k, v] of Object.entries(patch.settings || {})) setOne(k, v, false);
 
 		const injected = [{ path: 'res://project.binary', data: writeEcfg(ecfg) }, ...(patch.files || [])];
+
+		// Text patches on the game's own script sources (not compiled .gdc).
+		const overridden = new Set(injected.map((f) => f.path));
+		for (const tp of patch.textPatches || []) {
+			const re = new RegExp(tp.find, 'g');
+			for (const f of files) {
+				if (!f.path.endsWith(tp.ext) || overridden.has(f.path)) continue;
+				const text = dec.decode(await pack.slice(f.offset, f.offset + f.size).arrayBuffer());
+				re.lastIndex = 0;
+				if (!re.test(text)) continue;
+				const existing = injected.find((x) => x.path === f.path);
+				const base = existing ? dec.decode(existing.data) : text;
+				const data = enc.encode(base.replace(re, tp.replace));
+				if (existing) existing.data = data; else injected.push({ path: f.path, data });
+			}
+		}
 		const replaced = new Set();
 		for (const f of injected) {
 			replaced.add(f.path);
