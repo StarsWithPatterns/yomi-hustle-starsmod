@@ -23,9 +23,21 @@
 		#status { min-height: 1.5em; color: #9ad; }
 		#error { color: #f77; white-space: pre-wrap; }
 		small { color: #888; }
+		#stars-badge {
+			position: fixed; top: 8px; right: 12px; z-index: 1000;
+			font-family: 'Comic Sans MS', 'Comic Sans', 'Comic Neue', cursive;
+			font-size: 18px; font-weight: bold; cursor: pointer; user-select: none;
+			background: linear-gradient(90deg, #ff0000, #ff8000, #ffff00, #00ff00, #00c0ff, #8000ff, #ff00ff, #ff0000);
+			background-size: 200% auto;
+			-webkit-background-clip: text; background-clip: text; color: transparent;
+			animation: stars-rainbow 3s linear infinite;
+			text-shadow: none;
+		}
+		@keyframes stars-rainbow { to { background-position: 200% center; } }
 	</style>
 </head>
 <body>
+	<div id="stars-badge" title="Click to hide" onclick="this.remove()">Hotfix made by Stars ♡</div>
 	<canvas id="canvas">Your browser does not support the HTML5 canvas.</canvas>
 
 	<div id="setup">
