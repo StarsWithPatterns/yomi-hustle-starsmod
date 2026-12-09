@@ -23,6 +23,9 @@
 		#status { min-height: 1.5em; color: #9ad; }
 		#error { color: #f77; white-space: pre-wrap; }
 		small { color: #888; }
+		#mod-list { padding-left: 18px; margin: 8px 0; }
+		#mod-list li { margin: 4px 0; }
+		#mod-list button { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
 	</style>
 </head>
 <body>
@@ -40,6 +43,16 @@
 				<input type="file" id="game-file" accept=".pck,.exe" />
 				<button id="play" disabled>Play</button>
 				<button class="secondary" id="forget" hidden>Remove saved game file</button>
+			</div>
+		</div>
+
+		<div class="box">
+			<div><b>Mods</b></div>
+			<p><small>Add mod <code>.zip</code> files here. They're saved in this browser and loaded each time you press Play, the same way as the game's <code>mods</code> folder.</small></p>
+			<ul id="mod-list"></ul>
+			<div class="row">
+				<label class="btn secondary" for="mod-files">Add mods</label>
+				<input type="file" id="mod-files" accept=".zip" multiple />
 			</div>
 		</div>
 
@@ -61,7 +74,28 @@
 			$('game-name').textContent = meta ? `${meta.name} (${(meta.size / 1048576).toFixed(1)} MB)` : 'none yet';
 			$('play').disabled = !meta;
 			$('forget').hidden = !meta;
+			const list = $('mod-list');
+			list.textContent = '';
+			for (const m of await WebportStorage.listMods()) {
+				const li = document.createElement('li');
+				li.textContent = `${m.name} (${(m.size / 1024).toFixed(0)} KB)`;
+				const rm = document.createElement('button');
+				rm.className = 'secondary';
+				rm.textContent = 'Remove';
+				rm.onclick = async () => { await WebportStorage.removeMod(m.name); await refresh(); };
+				li.appendChild(rm);
+				list.appendChild(li);
+			}
 		}
+
+		$('mod-files').addEventListener('change', async (ev) => {
+			const files = [...ev.target.files];
+			ev.target.value = '';
+			try {
+				await WebportStorage.addMods(files.filter((f) => f.name.toLowerCase().endsWith('.zip')));
+				await refresh();
+			} catch (e) { fail(e); }
+		});
 
 		$('game-file').addEventListener('change', async (ev) => {
 			const file = ev.target.files[0];
@@ -102,6 +136,10 @@
 					data: new Uint8Array(await (await fetch('webport/patch/' + rel)).arrayBuffer()),
 				})));
 
+				for (const [from, to] of Object.entries(manifest.remaps || {})) {
+					files.push({ path: from + '.remap', data: new TextEncoder().encode(`[remap]\n\npath="${to}"\n`) });
+				}
+
 				status('Applying web patches to your game file...');
 				const built = await WebportPck.buildPatchedPack(game, {
 					files, settings: manifest.settings, prependSettings: manifest.prependSettings,
@@ -119,6 +157,11 @@
 				});
 				await engine.init('index');
 				await engine.preloadFile(packBuffer, 'game.pck');
+				// The game scans a "mods" folder next to the game; on the web that
+				// is a folder in the engine's in-memory file system.
+				for (const m of await WebportStorage.listMods()) {
+					await engine.preloadFile(await m.blob.arrayBuffer(), 'mods/' + m.name);
+				}
 				$('setup').style.display = 'none';
 				$('canvas').style.display = 'block';
 				await engine.start({ args: ['--main-pack', 'game.pck'] });

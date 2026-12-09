@@ -1,6 +1,12 @@
 {
   "files": {
-    "res://webport/WebPatch.gd": "WebPatch.gd"
+    "res://webport/WebPatch.gd": "WebPatch.gd",
+    "res://webport/native/FGObject.gd": "native/FGObject.gd",
+    "res://webport/native/FGCharacter.gd": "native/FGCharacter.gd",
+    "res://webport/native/FixedMath.gd": "native/FixedMath.gd",
+    "res://webport/native/NativeMethods.gd": "native/NativeMethods.gd",
+    "res://webport/native/GameSimulation.gd": "native/GameSimulation.gd",
+    "res://webport/native/HelloWorld.gd": "native/HelloWorld.gd"
   },
   "prependSettings": {
     "autoload/Steam": "*res://Steam.gd"
@@ -9,6 +15,15 @@
     "autoload/WebPatch": "*res://webport/WebPatch.gd"
   },
   "_notes": {
-    "autoload/Steam": "1.11 ships a GDScript Steam wrapper (res://Steam.gd) that falls back to stubs without GodotSteam; on desktop the GodotSteam engine singleton provides the global name, so on the web the autoload itself must be a singleton."
+    "autoload/Steam": "1.11 ships a GDScript Steam wrapper (res://Steam.gd) that falls back to stubs without GodotSteam; on desktop the GodotSteam engine singleton provides the global name, so on the web the autoload itself must be a singleton.",
+    "remaps": "Point the game's native (GDNative) classes at GDScript stand-ins. A <path>.remap file makes Godot load the target instead."
+  },
+  "remaps": {
+    "res://bin/FGObject.gdns": "res://webport/native/FGObject.gd",
+    "res://bin/FGCharacter.gdns": "res://webport/native/FGCharacter.gd",
+    "res://bin/FixedMath.gdns": "res://webport/native/FixedMath.gd",
+    "res://bin/NativeMethods.gdns": "res://webport/native/NativeMethods.gd",
+    "res://bin/Simulation.gdns": "res://webport/native/GameSimulation.gd",
+    "res://bin/HelloWorld.gdns": "res://webport/native/HelloWorld.gd"
   }
 }

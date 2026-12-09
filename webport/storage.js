@@ -48,6 +48,23 @@ const WebportStorage = (() => {
 		async getGameMeta() {
 			return tx('readonly', (s) => req(s.get('game-meta')));
 		},
+		async listMods() {
+			return (await tx('readonly', (s) => req(s.get('mods')))) || [];
+		},
+		async addMods(files) {
+			const mods = await this.listMods();
+			for (const f of files) {
+				const blob = new Blob([await f.arrayBuffer()]);
+				const i = mods.findIndex((m) => m.name === f.name);
+				if (i >= 0) mods.splice(i, 1);
+				mods.push({ name: f.name, size: f.size, blob });
+			}
+			await tx('readwrite', (s) => { s.put(mods, 'mods'); });
+		},
+		async removeMod(name) {
+			const mods = (await this.listMods()).filter((m) => m.name !== name);
+			await tx('readwrite', (s) => { s.put(mods, 'mods'); });
+		},
 		async clearGame() {
 			await tx('readwrite', (s) => { s.delete('game'); s.delete('game-meta'); });
 		},
