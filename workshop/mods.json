@@ -1,0 +1,14 @@
+{
+  "mods": [
+    {
+      "id": "StarsRobot",
+      "name": "Stars Robot",
+      "author": "Tayton",
+      "version": "0.0.2",
+      "description": "Adds a custom robot fighter (test build: only logs that it loaded).",
+      "file": "StarsRobot.zip",
+      "url": "mods/StarsRobot.zip",
+      "size": 597
+    }
+  ]
+}
