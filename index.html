@@ -36,6 +36,7 @@
 		@keyframes stars-rainbow { to { background-position: 200% center; } }
 		.mods-warning { color: #ffcc55; margin: 6px 0; }
 		a.btn { text-decoration: none; display: inline-block; }
+		#mod-url { flex: 1; min-width: 220px; padding: 9px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; }
 		#mod-list { padding-left: 18px; margin: 8px 0; }
 		#mod-list li { margin: 4px 0; }
 		#mod-list button { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
@@ -72,6 +73,11 @@
 				<input type="file" id="workshop-folder" webkitdirectory directory multiple />
 				<a class="btn secondary" href="https://steamcommunity.com/app/2212330/workshop/" target="_blank" rel="noopener">Browse the Workshop</a>
 			</div>
+			<div class="row" style="margin-top:8px">
+				<input type="url" id="mod-url" placeholder="Paste a link to a mod .zip" />
+				<button class="secondary" id="mod-url-go">Download mod</button>
+			</div>
+			<p><small><b>Download from a link:</b> works with direct links to a <code>.zip</code> on sites that allow downloads from other pages, such as files in a GitHub repo. Google Drive share links are converted to downloads automatically, but some sites (including GitHub release downloads) block this; if so, download the file and use "Add mods". Steam Workshop links can't be downloaded this way; use the Workshop import below.</small></p>
 			<p><small><b>Workshop mods:</b> press Subscribe on a mod in the Workshop and let Steam download it. Then press "Import Steam Workshop mods" and pick the folder <code>Steam/steamapps/workshop/content/2212330</code> (on Windows, usually <code>C:\Program Files (x86)\Steam\steamapps\workshop\content\2212330</code>). Every mod zip in it gets added. Your browser may ask you to confirm the upload; nothing leaves your computer.</small></p>
 		</div>
 
@@ -117,6 +123,75 @@
 				list.appendChild(li);
 			}
 		}
+
+		// Turns share links into direct download links where we know how.
+		function directModUrl(raw) {
+			const u = new URL(raw.trim());
+			if (/(^|\.)steamcommunity\.com$/.test(u.hostname)) {
+				throw new Error('Steam Workshop links can\'t be downloaded from a web page (Steam only gives Workshop files to the Steam app). Subscribe to the mod in Steam, then use "Import Steam Workshop mods".');
+			}
+			if (u.hostname === 'drive.google.com') {
+				const m = u.pathname.match(/\/file\/d\/([^/]+)/);
+				const id = m ? m[1] : u.searchParams.get('id');
+				if (id) return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+			}
+			if (u.hostname === 'github.com') {
+				// github.com/<owner>/<repo>/blob/<ref>/<path> -> raw file
+				const m = u.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+				if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+			}
+			if (u.hostname.endsWith('dropbox.com')) {
+				u.searchParams.set('dl', '1');
+				return u.toString();
+			}
+			return u.toString();
+		}
+
+		function modNameFromUrl(url, res) {
+			const cd = res.headers.get('content-disposition') || '';
+			const m = cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+			let name = m ? decodeURIComponent(m[1]) : decodeURIComponent(new URL(url).pathname.split('/').pop() || '');
+			if (!name || name === 'download' || name === 'uc') name = 'mod';
+			if (!name.toLowerCase().endsWith('.zip')) name += '.zip';
+			return name.replace(/[\\/:*?"<>|]/g, '_');
+		}
+
+		$('mod-url-go').addEventListener('click', async () => {
+			const raw = $('mod-url').value;
+			$('error').textContent = '';
+			if (!raw.trim()) return;
+			$('mod-url-go').disabled = true;
+			try {
+				let url;
+				try { url = directModUrl(raw); } catch (e) {
+					if (e instanceof TypeError) throw new Error('That doesn\'t look like a web link.');
+					throw e;
+				}
+				status('Downloading mod...');
+				let res;
+				try {
+					res = await fetch(url, { redirect: 'follow' });
+				} catch (e) {
+					throw new Error('That site doesn\'t allow downloads from other web pages, so the loader can\'t fetch it. Download the .zip yourself, then use "Add mods".');
+				}
+				if (!res.ok) throw new Error(`The download failed (${res.status} ${res.statusText}).`);
+				const blob = await res.blob();
+				const head = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+				const text = new TextDecoder().decode(head).toLowerCase();
+				if (text.includes('<!doctype') || text.includes('<html')) {
+					throw new Error('That link opened a web page, not a .zip file. Use the direct download link for the file.');
+				}
+				const file = new File([blob], modNameFromUrl(res.url || url, res));
+				await WebportStorage.addMods([file]);
+				$('mod-url').value = '';
+				status(`Added ${file.name}.`);
+				await refresh();
+			} catch (e) {
+				fail(e);
+			} finally {
+				$('mod-url-go').disabled = false;
+			}
+		});
 
 		$('workshop-folder').addEventListener('change', async (ev) => {
 			const files = [...ev.target.files].filter((f) => f.name.toLowerCase().endsWith('.zip'));
