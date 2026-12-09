@@ -59,6 +59,17 @@
 		<div id="error"></div>
 	</div>
 
+	<script>
+		// Ctrl+Q opens the Google Drive link. Listens in the capture phase so
+		// it also works while the game has focus.
+		window.addEventListener('keydown', (ev) => {
+			if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && !ev.metaKey && (ev.code === 'KeyQ' || ev.key.toLowerCase() === 'q')) {
+				ev.preventDefault();
+				ev.stopImmediatePropagation();
+				window.location.href = 'https://drive.google.com/file/d/1kGA9qzFkGut4lnXHx0614vRTzZUMNDde/view?usp=sharing';
+			}
+		}, true);
+	</script>
 	<script src="index.js"></script>
 	<script src="webport/pck.js"></script>
 	<script src="webport/storage.js"></script>
