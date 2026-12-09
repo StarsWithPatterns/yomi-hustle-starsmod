@@ -51,6 +51,7 @@
 		.ws-mod .ws-desc { font-size: 14px; color: #bbb; margin: 0; line-height: 1.4; }
 		.ws-mod button { flex: none; padding: 8px 14px; font-size: 14px; }
 		.ws-mod button.installed { background: #2e7d4f; }
+		#ws-add-zip { color: #8ab4ff; text-decoration: underline; cursor: pointer; }
 	</style>
 </head>
 <body>
@@ -81,16 +82,11 @@
 		<div class="box">
 			<div><b>Mods</b></div>
 			<p class="mods-warning"><b>You MUST enable mods inside the game's settings</b>, or your mods won't load. After turning them on, restart the game.</p>
-			<p><small>Add mod <code>.zip</code> files here. They're saved in this browser and loaded each time you press Play, the same way as the game's <code>mods</code> folder.</small></p>
+			<p><small>Get mods from the Workshop. They're saved in this browser and loaded each time you press Play, the same way as the game's <code>mods</code> folder.</small></p>
 			<ul id="mod-list"></ul>
 			<div class="row">
-				<label class="btn secondary" for="mod-files">Add mods</label>
-				<input type="file" id="mod-files" accept=".zip" multiple />
-				<label class="btn secondary" for="workshop-folder">Import Steam Workshop mods</label>
-				<input type="file" id="workshop-folder" webkitdirectory directory multiple />
-				<a class="btn secondary" href="https://steamcommunity.com/app/2212330/workshop/" target="_blank" rel="noopener">Browse the Workshop</a>
+				<button class="secondary" id="open-workshop">Workshop</button>
 			</div>
-			<p><small><b>Workshop mods:</b> press Subscribe on a mod in the Workshop and let Steam download it. Then press "Import Steam Workshop mods" and pick the folder <code>Steam/steamapps/workshop/content/2212330</code> (on Windows, usually <code>C:\Program Files (x86)\Steam\steamapps\workshop\content\2212330</code>). Every mod zip in it gets added. Your browser may ask you to confirm the upload; nothing leaves your computer.</small></p>
 		</div>
 		</div>
 
@@ -101,6 +97,8 @@
 				<p><small>Press Install to add a mod to your mods list. Installed mods load the next time you press Play.</small></p>
 				<input type="search" id="ws-search" placeholder="Search mods" />
 				<div id="ws-list"><p><small>Loading the Workshop...</small></p></div>
+				<p><small><label for="mod-files" id="ws-add-zip">Or add from zip</label></small></p>
+				<input type="file" id="mod-files" accept=".zip" multiple />
 			</div>
 		</div>
 
@@ -255,30 +253,19 @@
 			await renderWorkshop();
 		}
 
-		$('ws-search').addEventListener('input', () => renderWorkshop());
+		$('open-workshop').addEventListener('click', () => document.querySelector('.tabs button[data-tab=tab-workshop]').click());
 
-		$('workshop-folder').addEventListener('change', async (ev) => {
-			const files = [...ev.target.files].filter((f) => f.name.toLowerCase().endsWith('.zip'));
-			ev.target.value = '';
-			$('error').textContent = '';
-			if (!files.length) {
-				fail(new Error('No mod zips were found in that folder. Pick the 2212330 folder inside steamapps/workshop/content, after subscribing to mods in Steam.'));
-				return;
-			}
-			try {
-				status(`Adding ${files.length} Workshop mod${files.length === 1 ? '' : 's'}...`);
-				await WebportStorage.addMods(files);
-				status(`Added ${files.length} Workshop mod${files.length === 1 ? '' : 's'}.`);
-				await refresh();
-			} catch (e) { fail(e); }
-		});
+		$('ws-search').addEventListener('input', () => renderWorkshop());
 
 		$('mod-files').addEventListener('change', async (ev) => {
 			const files = [...ev.target.files];
 			ev.target.value = '';
 			try {
-				await WebportStorage.addMods(files.filter((f) => f.name.toLowerCase().endsWith('.zip')));
+				const zips = files.filter((f) => f.name.toLowerCase().endsWith('.zip'));
+				await WebportStorage.addMods(zips);
+				if (zips.length) status(`Added ${zips.map((f) => f.name).join(', ')}.`);
 				await refresh();
+				await renderWorkshop();
 			} catch (e) { fail(e); }
 		});
 
