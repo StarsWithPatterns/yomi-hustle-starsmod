@@ -165,7 +165,7 @@
 
 				status('Applying web patches to your game file...');
 				const built = await WebportPck.buildPatchedPack(game, {
-					files, settings: manifest.settings, prependSettings: manifest.prependSettings,
+					files, settings: manifest.settings, prependSettings: manifest.prependSettings, textPatches: manifest.textPatches,
 				});
 				const packBuffer = await built.blob.arrayBuffer();
 

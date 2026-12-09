@@ -6,7 +6,8 @@
     "res://webport/native/FixedMath.gd": "native/FixedMath.gd",
     "res://webport/native/NativeMethods.gd": "native/NativeMethods.gd",
     "res://webport/native/GameSimulation.gd": "native/GameSimulation.gd",
-    "res://webport/native/HelloWorld.gd": "native/HelloWorld.gd"
+    "res://webport/native/HelloWorld.gd": "native/HelloWorld.gd",
+    "res://webport/SyncThread.gd": "SyncThread.gd"
   },
   "prependSettings": {
     "autoload/Steam": "*res://Steam.gd"
@@ -16,7 +17,8 @@
   },
   "_notes": {
     "autoload/Steam": "1.11 ships a GDScript Steam wrapper (res://Steam.gd) that falls back to stubs without GodotSteam; on desktop the GodotSteam engine singleton provides the global name, so on the web the autoload itself must be a singleton.",
-    "remaps": "Point the game's native (GDNative) classes at GDScript stand-ins. A <path>.remap file makes Godot load the target instead."
+    "remaps": "Point the game's native (GDNative) classes at GDScript stand-ins. A <path>.remap file makes Godot load the target instead.",
+    "textPatches": "The web engine has no threads (Thread.start fails), so Thread.new() in the game's scripts becomes a stand-in that runs the function right away."
   },
   "remaps": {
     "res://bin/FGObject.gdns": "res://webport/native/FGObject.gd",
@@ -25,5 +27,12 @@
     "res://bin/NativeMethods.gdns": "res://webport/native/NativeMethods.gd",
     "res://bin/Simulation.gdns": "res://webport/native/GameSimulation.gd",
     "res://bin/HelloWorld.gdns": "res://webport/native/HelloWorld.gd"
-  }
+  },
+  "textPatches": [
+    {
+      "ext": ".gd",
+      "find": "\\bThread\\.new\\(\\)",
+      "replace": "preload(\"res://webport/SyncThread.gd\").new()"
+    }
+  ]
 }
