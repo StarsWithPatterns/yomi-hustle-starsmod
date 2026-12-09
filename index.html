@@ -15,8 +15,8 @@
 		p { line-height: 1.5; color: #bbb; }
 		.box { background: #1c1c1f; border: 1px solid #333; border-radius: 8px; padding: 16px; margin: 16px 0; }
 		.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-		button, label.btn { background: #2d6cdf; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
-		button.secondary, label.btn.secondary { background: #333; }
+		button, label.btn, a.btn { background: #2d6cdf; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 15px; cursor: pointer; }
+		button.secondary, label.btn.secondary, a.btn.secondary { background: #333; }
 		button:disabled { opacity: .5; cursor: default; }
 		input[type=file] { display: none; }
 		code { background: #2a2a2e; padding: 1px 5px; border-radius: 4px; }
@@ -35,6 +35,7 @@
 		}
 		@keyframes stars-rainbow { to { background-position: 200% center; } }
 		.mods-warning { color: #ffcc55; margin: 6px 0; }
+		a.btn { text-decoration: none; display: inline-block; }
 		#mod-list { padding-left: 18px; margin: 8px 0; }
 		#mod-list li { margin: 4px 0; }
 		#mod-list button { padding: 2px 8px; font-size: 12px; margin-left: 8px; }
@@ -67,7 +68,11 @@
 			<div class="row">
 				<label class="btn secondary" for="mod-files">Add mods</label>
 				<input type="file" id="mod-files" accept=".zip" multiple />
+				<label class="btn secondary" for="workshop-folder">Import Steam Workshop mods</label>
+				<input type="file" id="workshop-folder" webkitdirectory directory multiple />
+				<a class="btn secondary" href="https://steamcommunity.com/app/2212330/workshop/" target="_blank" rel="noopener">Browse the Workshop</a>
 			</div>
+			<p><small><b>Workshop mods:</b> press Subscribe on a mod in the Workshop and let Steam download it. Then press "Import Steam Workshop mods" and pick the folder <code>Steam/steamapps/workshop/content/2212330</code> (on Windows, usually <code>C:\Program Files (x86)\Steam\steamapps\workshop\content\2212330</code>). Every mod zip in it gets added. Your browser may ask you to confirm the upload; nothing leaves your computer.</small></p>
 		</div>
 
 		<div id="status"></div>
@@ -112,6 +117,22 @@
 				list.appendChild(li);
 			}
 		}
+
+		$('workshop-folder').addEventListener('change', async (ev) => {
+			const files = [...ev.target.files].filter((f) => f.name.toLowerCase().endsWith('.zip'));
+			ev.target.value = '';
+			$('error').textContent = '';
+			if (!files.length) {
+				fail(new Error('No mod zips were found in that folder. Pick the 2212330 folder inside steamapps/workshop/content, after subscribing to mods in Steam.'));
+				return;
+			}
+			try {
+				status(`Adding ${files.length} Workshop mod${files.length === 1 ? '' : 's'}...`);
+				await WebportStorage.addMods(files);
+				status(`Added ${files.length} Workshop mod${files.length === 1 ? '' : 's'}.`);
+				await refresh();
+			} catch (e) { fail(e); }
+		});
 
 		$('mod-files').addEventListener('change', async (ev) => {
 			const files = [...ev.target.files];
