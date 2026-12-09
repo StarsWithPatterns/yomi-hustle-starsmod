@@ -1,0 +1,9 @@
+{
+  "files": {
+    "res://webport/WebPatch.gd": "WebPatch.gd"
+  },
+  "prependSettings": {},
+  "settings": {
+    "autoload/WebPatch": "*res://webport/WebPatch.gd"
+  }
+}
