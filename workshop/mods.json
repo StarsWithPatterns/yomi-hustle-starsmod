@@ -11,6 +11,16 @@
       ]
     },
     {
+      "id": "Nova",
+      "name": "Nova",
+      "description": "\"Few can impress me. That is a compliment.\" — Nova to Vixen (Character)",
+      "url": "mods/Nova.zip",
+      "size": 19846639,
+      "files": [
+        "zNova.zip"
+      ]
+    },
+    {
       "id": "StarsRobot",
       "name": "Stars Robot",
       "description": "Adds a custom robot fighter (test build: only logs that it loaded).",
