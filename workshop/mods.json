@@ -31,6 +31,16 @@
       ]
     },
     {
+      "id": "Flowery",
+      "name": "Flowery",
+      "description": "I'm Sorry to Keep The Lady In Waiting (Character)",
+      "url": "mods/Flowery.zip",
+      "size": 15140276,
+      "files": [
+        "_FuriousFlowery.zip"
+      ]
+    },
+    {
       "id": "StarsRobot",
       "name": "Stars Robot",
       "description": "Adds a custom robot fighter (test build: only logs that it loaded).",
