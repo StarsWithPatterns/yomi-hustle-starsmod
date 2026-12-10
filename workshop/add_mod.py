@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Add or update a mod in the web loader's Workshop list (workshop/mods.json).
 
+A Workshop zip can be a plain mod zip, or a Steam-Workshop-style zip that
+holds a Preview.png (shown on the Workshop card) and the mod zip(s) to
+install. For the second kind, a lean copy with just Preview.png, the mod
+zip(s) and workshop_data.json is written to workshop/mods/<Name>.zip, so
+extra unpacked folders don't bloat the repo.
+
 Usage:
   python3 workshop/add_mod.py path/to/Mod.zip
       Copies the zip into workshop/mods/ and lists it.
@@ -8,9 +14,8 @@ Usage:
       Lists a zip that is stored somewhere else (the local copy is only read
       for its name, author, version and size).
 
-Name, author, version and description come from the mod's _metadata file.
-Override any of them with --name, --author, --version, --description, and add
-a picture with --image (a path relative to workshop/ or a full link).
+Name and description come from workshop_data.json or the mod's _metadata.
+Override them with --name and --description.
 """
 import argparse
 import json
@@ -25,53 +30,102 @@ INDEX = os.path.join(HERE, "mods.json")
 
 def read_metadata(zip_path):
     with zipfile.ZipFile(zip_path) as z:
+        return metadata_in(z)
+
+
+def metadata_in(z):
         for n in z.namelist():
             if n.rstrip("/").split("/")[-1] == "_metadata":
                 try:
                     return json.loads(z.read(n).decode("utf-8-sig"))
                 except ValueError:
                     pass
-    return {}
+        return {}
+
+
+def inner_zips(z):
+    return [n for n in z.namelist() if n.lower().endswith(".zip") and "__MACOSX" not in n]
+
+
+def find(z, base):
+    hits = [n for n in z.namelist() if n.split("/")[-1].lower() == base.lower()]
+    return min(hits, key=lambda n: n.count("/")) if hits else None
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("zip")
     ap.add_argument("--url", help="where the zip is hosted, if not in workshop/mods/")
-    for k in ("name", "author", "version", "description", "image"):
+    for k in ("name", "description"):
         ap.add_argument("--" + k)
     a = ap.parse_args()
 
     if not zipfile.is_zipfile(a.zip):
         sys.exit(f"{a.zip} is not a zip file")
-    meta = read_metadata(a.zip)
-    file = os.path.basename(a.zip)
+    with zipfile.ZipFile(a.zip) as z:
+        inner = inner_zips(z)
+        if inner:
+            # Workshop-style zip: read _metadata from the first mod zip.
+            import io
+            meta = metadata_in(zipfile.ZipFile(io.BytesIO(z.read(inner[0]))))
+            wd_name = find(z, "workshop_data.json")
+            wd = json.loads(z.read(wd_name).decode("utf-8-sig")) if wd_name else {}
+        else:
+            meta, wd = metadata_in(z), {}
+
+    name = a.name or wd.get("name") or meta.get("friendly_name") or meta.get("name") or os.path.splitext(os.path.basename(a.zip))[0]
+    files = [n.split("/")[-1] for n in inner]
+    if inner:
+        file = "".join(c for c in name if c.isalnum() or c in "-_ ").strip().replace(" ", "") + ".zip"
+    else:
+        file = os.path.basename(a.zip)
+
     if a.url:
         url = a.url
+        size = os.path.getsize(a.zip)
     else:
         dest = os.path.join(HERE, "mods", file)
-        if os.path.abspath(a.zip) != os.path.abspath(dest):
+        if inner:
+            preview = None
+            with zipfile.ZipFile(a.zip) as src, zipfile.ZipFile(dest + ".tmp", "w", zipfile.ZIP_STORED) as out:
+                preview = find(src, "Preview.png")
+                if preview:
+                    out.writestr("Preview.png", src.read(preview))
+                else:
+                    print("warning: no Preview.png in the zip, the card will show a letter instead")
+                if wd_name:
+                    out.writestr("workshop_data.json", src.read(wd_name))
+                for n in inner:
+                    out.writestr(n.split("/")[-1], src.read(n))
+            os.replace(dest + ".tmp", dest)
+        elif os.path.abspath(a.zip) != os.path.abspath(dest):
             shutil.copyfile(a.zip, dest)
         url = "mods/" + file
+        size = os.path.getsize(dest)
+
+    if size > 100 * 1024 * 1024:
+        print("warning: GitHub refuses files over 100 MB; host this one elsewhere and use --url")
 
     entry = {
         "id": meta.get("name") or os.path.splitext(file)[0],
-        "name": a.name or meta.get("friendly_name") or meta.get("name") or os.path.splitext(file)[0],
-        "author": a.author or meta.get("author", ""),
-        "version": a.version or meta.get("version", ""),
+        "name": name,
         "description": a.description or meta.get("description", ""),
-        "file": file,
         "url": url,
-        "size": os.path.getsize(a.zip),
+        "size": size,
     }
-    if a.image:
-        entry["image"] = a.image
+    if files:
+        entry["files"] = files
+    else:
+        entry["file"] = file
 
     with open(INDEX, encoding="utf-8") as f:
         index = json.load(f)
-    mods = [m for m in index.get("mods", []) if m.get("id") != entry["id"]]
-    mods.append(entry)
-    mods.sort(key=lambda m: m["name"].lower())
+    mods = index.get("mods", [])
+    old = [i for i, m in enumerate(mods) if m.get("id") == entry["id"]]
+    if old:
+        mods[old[0]] = entry  # update in place, keeping its spot in the list
+    else:
+        mods.append(entry)
     index["mods"] = mods
     with open(INDEX, "w", encoding="utf-8") as f:
         json.dump(index, f, indent=2, ensure_ascii=False)

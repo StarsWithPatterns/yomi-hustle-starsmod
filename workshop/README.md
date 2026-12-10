@@ -8,36 +8,41 @@ Only list mods you made or that the author has said you may share.
 ## Add a mod
 
 ```sh
-python3 workshop/add_mod.py path/to/MyMod.zip
+python3 workshop/add_mod.py path/to/Mod.zip --description "What it does"
 ```
 
-That copies the zip into `workshop/mods/` and adds an entry to `mods.json`,
-reading the name, author, version and description from the mod's `_metadata`.
-Commit both and push; the mod shows up in the Workshop once the site updates.
-Run it again with a newer zip to update a mod. To remove one, delete its
-entry in `mods.json` and its zip.
+The zip can be either:
 
-Optional: `--image pics/MyMod.png` (put the picture under `workshop/`),
-and `--name`, `--author`, `--version`, `--description` to override `_metadata`.
+- **A Workshop zip** (recommended): holds a `Preview.png` and the mod's own
+  zip, like a Steam Workshop download folder. The card shows `Preview.png`
+  (read straight from inside the zip, so no separate image file), and
+  Install adds the inner mod zip. The script writes a lean copy to
+  `workshop/mods/<Name>.zip` with only `Preview.png`, `workshop_data.json` and
+  the mod zip(s), dropping any unpacked folders.
+- **A plain mod zip**: copied as is. The card shows the first letter of the
+  name instead of a picture.
+
+Commit `mods.json` and the zip, and push. Run it again to update a mod (it
+keeps its place in the list). Reorder or remove mods by editing `mods.json`
+(delete the zip too when removing).
 
 ## Entry format
 
 ```json
 {
-  "id": "MyMod",
-  "name": "My Mod",
-  "author": "Someone",
-  "version": "1.0.0",
-  "description": "What it does.",
-  "file": "MyMod.zip",
-  "url": "mods/MyMod.zip",
-  "size": 12345,
-  "image": "pics/MyMod.png"
+  "id": "Vixen",
+  "name": "Vixen",
+  "description": "\"It's time to fight a literal nuclear blast...!\" (Character)",
+  "url": "mods/Vixen.zip",
+  "size": 32333496,
+  "files": ["zVixen.zip"]
 }
 ```
 
-`url` is either relative to `mods.json` or a full link. `file` is the name the
-zip is saved under in the player's mods list.
+`url` is either relative to `mods.json` or a full link. `files` names the mod
+zip(s) inside the Workshop zip to install. A plain mod zip has `"file":
+"Name.zip"` instead (the name it is saved under). `size` lets the card read
+`Preview.png` without downloading the whole zip.
 
 ## Where the zips live
 

@@ -1,10 +1,18 @@
 {
   "mods": [
     {
+      "id": "Vixen",
+      "name": "Vixen",
+      "description": "\"It's time to fight a literal nuclear blast...!\" (Character)",
+      "url": "mods/Vixen.zip",
+      "size": 32333496,
+      "files": [
+        "zVixen.zip"
+      ]
+    },
+    {
       "id": "StarsRobot",
       "name": "Stars Robot",
-      "author": "Tayton",
-      "version": "0.0.2",
       "description": "Adds a custom robot fighter (test build: only logs that it loaded).",
       "file": "StarsRobot.zip",
       "url": "mods/StarsRobot.zip",
