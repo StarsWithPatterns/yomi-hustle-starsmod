@@ -21,6 +21,16 @@
       ]
     },
     {
+      "id": "_ShaySpectrum",
+      "name": "Spectrum",
+      "description": "Cool gay dude that induces seizures -T (Character)",
+      "url": "mods/Spectrum.zip",
+      "size": 31309870,
+      "files": [
+        "_ShaySpectrum.zip"
+      ]
+    },
+    {
       "id": "StarsRobot",
       "name": "Stars Robot",
       "description": "Adds a custom robot fighter (test build: only logs that it loaded).",
