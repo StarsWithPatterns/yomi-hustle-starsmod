@@ -42,14 +42,17 @@
 		.tabs { display: flex; gap: 4px; border-bottom: 1px solid #333; margin: 20px 0 0; }
 		.tabs button { background: transparent; color: #aaa; border-radius: 6px 6px 0 0; padding: 9px 18px; }
 		.tabs button.active { background: #1c1c1f; color: #fff; border: 1px solid #333; border-bottom-color: #1c1c1f; margin-bottom: -1px; }
+		#setup.wide { max-width: 940px; }
 		#ws-search { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; }
-		.ws-mod { background: #151517; border: 1px solid #2c2c30; border-radius: 8px; padding: 12px; margin: 10px 0; display: flex; gap: 12px; align-items: flex-start; }
-		.ws-mod img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
-		.ws-mod .ws-info { flex: 1; min-width: 0; }
-		.ws-mod .ws-title { font-weight: bold; color: #fff; }
-		.ws-mod .ws-meta { font-size: 12px; color: #888; margin: 2px 0 6px; }
-		.ws-mod .ws-desc { font-size: 14px; color: #bbb; margin: 0; line-height: 1.4; }
-		.ws-mod button { flex: none; padding: 8px 14px; font-size: 14px; }
+		#ws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; margin: 14px 0; }
+		#ws-list > p { grid-column: 1 / -1; margin: 0; }
+		.ws-mod { background: linear-gradient(180deg, #2a2d33, #1e2025); border-radius: 4px; padding: 10px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+		.ws-thumb { width: 90px; height: 90px; flex: none; background: #111 center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: #555; font-size: 30px; font-weight: bold; }
+		.ws-info { flex: 1; min-width: 0; }
+		.ws-title { font-size: 17px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+		.ws-desc { display: inline-block; background: #3a3d44; color: #c7cad1; font-size: 13px; padding: 4px 8px; border-radius: 3px; margin: 8px 0 6px; line-height: 1.35; max-width: 100%; box-sizing: border-box; }
+		.ws-size { font-size: 13px; color: #8f949c; }
+		.ws-mod button { flex: none; padding: 6px 12px; font-size: 13px; }
 		.ws-mod button.installed { background: #2e7d4f; }
 		#ws-add-zip { color: #8ab4ff; text-decoration: underline; cursor: pointer; }
 	</style>
@@ -120,6 +123,7 @@
 	<script src="index.js"></script>
 	<script src="webport/pck.js"></script>
 	<script src="webport/storage.js"></script>
+	<script src="webport/zipread.js"></script>
 	<script>
 	(async () => {
 		const $ = (id) => document.getElementById(id);
@@ -152,6 +156,7 @@
 					o.classList.toggle('active', o === b);
 					$(o.dataset.tab).hidden = o !== b;
 				}
+				$('setup').classList.toggle('wide', b.dataset.tab === 'tab-workshop');
 				if (b.dataset.tab === 'tab-workshop') loadWorkshop();
 			});
 		}
@@ -159,8 +164,14 @@
 		// Workshop: lists the mods in workshop/mods.json. Each mod's "url" can
 		// be relative to that file or a full link to any host that allows
 		// downloads from other sites (CORS), such as raw.githubusercontent.com.
+		// A Workshop zip holds a Preview.png (shown on the card) and the mod
+		// zip(s) to install, listed in "files". Without "files", the zip itself
+		// is the mod and is saved under "file".
 		const WORKSHOP_INDEX = 'workshop/mods.json';
 		let workshop = null;
+		const previews = new Map();
+
+		const cleanName = (n) => n.replace(/[\\/:*?"<>|]/g, '_');
 
 		async function loadWorkshop() {
 			if (workshop) return renderWorkshop();
@@ -168,12 +179,11 @@
 				const res = await fetch(WORKSHOP_INDEX, { cache: 'no-cache' });
 				if (!res.ok) throw new Error(`The Workshop list couldn't be loaded (${res.status}).`);
 				const base = new URL(WORKSHOP_INDEX, location.href);
-				workshop = ((await res.json()).mods || []).map((m) => ({
-					...m,
-					file: (m.file || m.url.split('/').pop()).replace(/[\\/:*?"<>|]/g, '_'),
-					href: new URL(m.url, base).href,
-					imageHref: m.image ? new URL(m.image, base).href : '',
-				}));
+				workshop = ((await res.json()).mods || []).map((m) => {
+					const href = new URL(m.url, base).href;
+					const own = cleanName(m.file || decodeURIComponent(href.split('/').pop()));
+					return { ...m, href, installs: (m.files && m.files.length ? m.files : [own]).map(cleanName) };
+				});
 				await renderWorkshop();
 			} catch (e) {
 				workshop = null;
@@ -188,13 +198,29 @@
 
 		const fmtSize = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
+		// Finds Preview.png inside the mod's zip, fetching only the zip's index
+		// and that file. Cached for the visit.
+		function loadPreview(m) {
+			if (!previews.has(m.href)) {
+				previews.set(m.href, (async () => {
+					const src = await WebportZip.urlSource(m.href, m.size);
+					const entries = (await WebportZip.list(src)).filter((e) => WebportZip.base(e.name).toLowerCase() === 'preview.png');
+					if (!entries.length) return '';
+					entries.sort((a, b) => a.name.split('/').length - b.name.split('/').length);
+					const blob = await WebportZip.extract(src, entries[0]);
+					return URL.createObjectURL(new Blob([blob], { type: 'image/png' }));
+				})().catch((e) => { console.warn('No preview for', m.name, e); return ''; }));
+			}
+			return previews.get(m.href);
+		}
+
 		async function renderWorkshop() {
 			if (!workshop) return;
 			const installed = new Set((await WebportStorage.listMods()).map((m) => m.name));
 			const q = $('ws-search').value.trim().toLowerCase();
 			const list = $('ws-list');
 			list.textContent = '';
-			const shown = workshop.filter((m) => !q || [m.name, m.author, m.description].join(' ').toLowerCase().includes(q));
+			const shown = workshop.filter((m) => !q || [m.name, m.description].join(' ').toLowerCase().includes(q));
 			if (!shown.length) {
 				const p = document.createElement('p');
 				p.innerHTML = '<small></small>';
@@ -204,32 +230,33 @@
 			for (const m of shown) {
 				const card = document.createElement('div');
 				card.className = 'ws-mod';
-				if (m.imageHref) {
-					const img = document.createElement('img');
-					img.src = m.imageHref;
-					img.alt = '';
-					img.loading = 'lazy';
-					card.appendChild(img);
-				}
+				const thumb = document.createElement('div');
+				thumb.className = 'ws-thumb';
+				thumb.textContent = (m.name || '?')[0].toUpperCase();
+				loadPreview(m).then((url) => {
+					if (url) { thumb.style.backgroundImage = `url("${url}")`; thumb.textContent = ''; }
+				});
 				const info = document.createElement('div');
 				info.className = 'ws-info';
 				const title = document.createElement('div');
 				title.className = 'ws-title';
 				title.textContent = m.name;
-				const meta = document.createElement('div');
-				meta.className = 'ws-meta';
-				meta.textContent = [m.author && `by ${m.author}`, m.version && `v${m.version}`, m.size && fmtSize(m.size)].filter(Boolean).join(' · ');
-				const desc = document.createElement('p');
+				title.title = m.name;
+				const desc = document.createElement('div');
 				desc.className = 'ws-desc';
 				desc.textContent = m.description || '';
-				info.append(title, meta, desc);
+				desc.hidden = !m.description;
+				const size = document.createElement('div');
+				size.className = 'ws-size';
+				size.textContent = m.size ? `Size ${fmtSize(m.size)}` : '';
+				info.append(title, desc, size);
 				const btn = document.createElement('button');
-				const isIn = installed.has(m.file);
-				btn.textContent = isIn ? 'Installed' : 'Install';
+				const isIn = m.installs.every((n) => installed.has(n));
+				btn.textContent = isIn ? '✓ Installed' : 'Install';
 				btn.title = isIn ? 'Press to download it again' : '';
 				if (isIn) btn.classList.add('installed');
 				btn.addEventListener('click', () => installWorkshopMod(m, btn));
-				card.append(info, btn);
+				card.append(thumb, info, btn);
 				list.appendChild(card);
 			}
 		}
@@ -245,7 +272,21 @@
 				}
 				if (!res.ok) throw new Error(`${m.name} couldn't be downloaded (${res.status}).`);
 				const blob = await res.blob();
-				await WebportStorage.addMods([new File([blob], m.file)]);
+				let files;
+				if (m.files && m.files.length) {
+					btn.textContent = 'Unpacking...';
+					const src = WebportZip.blobSource(blob);
+					const entries = await WebportZip.list(src);
+					files = [];
+					for (const want of m.files) {
+						const e = entries.find((x) => WebportZip.base(x.name) === want);
+						if (!e) throw new Error(`${m.name} is missing ${want} inside its zip.`);
+						files.push(new File([await WebportZip.extract(src, e)], cleanName(want)));
+					}
+				} else {
+					files = [new File([blob], m.installs[0])];
+				}
+				await WebportStorage.addMods(files);
 				status(`Installed ${m.name}. Remember to enable mods in the game's settings.`);
 				await refresh();
 			} catch (e) { fail(e); }
