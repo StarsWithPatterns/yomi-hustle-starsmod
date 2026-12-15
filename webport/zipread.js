@@ -39,6 +39,26 @@ const WebportZip = (() => {
 		return src;
 	}
 
+	// A file stored as numbered parts (each partSize bytes, the last one
+	// shorter), read as if it were one file. Used for mods over GitHub's
+	// 100 MB file limit.
+	async function partsSource(urls, partSize, size) {
+		const parts = await Promise.all(urls.map((u, i) => urlSource(u, i < urls.length - 1 ? partSize : size - partSize * (urls.length - 1))));
+		return {
+			size,
+			async read(start, end) {
+				const out = new Uint8Array(end - start);
+				for (let p = start; p < end;) {
+					const i = Math.min(Math.floor(p / partSize), parts.length - 1);
+					const partEnd = Math.min(end, i * partSize + parts[i].size);
+					out.set(await parts[i].read(p - i * partSize, partEnd - i * partSize), p - start);
+					p = partEnd;
+				}
+				return out;
+			},
+		};
+	}
+
 	const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 	const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 
@@ -91,5 +111,5 @@ const WebportZip = (() => {
 
 	const base = (name) => name.split('/').pop();
 
-	return { blobSource, urlSource, list, extract, base };
+	return { blobSource, urlSource, partsSource, list, extract, base };
 })();

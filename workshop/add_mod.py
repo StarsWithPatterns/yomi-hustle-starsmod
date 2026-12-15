@@ -18,12 +18,16 @@ Name and description come from workshop_data.json or the mod's _metadata.
 Override them with --name and --description.
 """
 import argparse
+import datetime
+import glob
 import json
 import os
 import shutil
 import sys
 import zipfile
 
+LIMIT = 95 * 1024 * 1024  # GitHub refuses files over 100 MB
+PART_SIZE = 50 * 1024 * 1024
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(HERE, "mods.json")
 
@@ -58,6 +62,8 @@ def main():
     ap.add_argument("--url", help="where the zip is hosted, if not in workshop/mods/")
     for k in ("name", "description"):
         ap.add_argument("--" + k)
+    ap.add_argument("--added", help="date it was added (YYYY-MM-DD) for the NEW tag; defaults to today for a new mod")
+    ap.add_argument("--not-new", action="store_true", help="don't show a NEW tag")
     a = ap.parse_args()
 
     if not zipfile.is_zipfile(a.zip):
@@ -80,6 +86,7 @@ def main():
     else:
         file = os.path.basename(a.zip)
 
+    parts = None
     if a.url:
         url = a.url
         size = os.path.getsize(a.zip)
@@ -102,9 +109,22 @@ def main():
             shutil.copyfile(a.zip, dest)
         url = "mods/" + file
         size = os.path.getsize(dest)
-
-    if size > 100 * 1024 * 1024:
-        print("warning: GitHub refuses files over 100 MB; host this one elsewhere and use --url")
+        for old in glob.glob(glob.escape(dest) + ".[0-9][0-9][0-9]"):
+            os.remove(old)
+        if size > LIMIT:
+            # Too big for GitHub: split into numbered parts the loader joins.
+            parts = []
+            with open(dest, "rb") as f:
+                while True:
+                    chunk = f.read(PART_SIZE)
+                    if not chunk:
+                        break
+                    name_n = f"{file}.{len(parts) + 1:03d}"
+                    with open(os.path.join(HERE, "mods", name_n), "wb") as out:
+                        out.write(chunk)
+                    parts.append("mods/" + name_n)
+            os.remove(dest)
+            print(f"split into {len(parts)} parts (over GitHub's 100 MB limit)")
 
     entry = {
         "id": meta.get("name") or os.path.splitext(file)[0],
@@ -113,6 +133,10 @@ def main():
         "url": url,
         "size": size,
     }
+    if not a.url and parts:
+        del entry["url"]
+        entry["parts"] = parts
+        entry["partSize"] = PART_SIZE
     if files:
         entry["files"] = files
     else:
@@ -122,6 +146,9 @@ def main():
         index = json.load(f)
     mods = index.get("mods", [])
     old = [i for i, m in enumerate(mods) if m.get("id") == entry["id"]]
+    added = a.added or (mods[old[0]].get("added") if old else datetime.date.today().isoformat())
+    if added and not a.not_new:
+        entry["added"] = added
     if old:
         mods[old[0]] = entry  # update in place, keeping its spot in the list
     else:
@@ -130,7 +157,7 @@ def main():
     with open(INDEX, "w", encoding="utf-8") as f:
         json.dump(index, f, indent=2, ensure_ascii=False)
         f.write("\n")
-    print(f"Listed {entry['name']} ({entry['url']})")
+    print(f"Listed {entry['name']} ({entry.get('url') or ', '.join(entry['parts'])})")
 
 
 if __name__ == "__main__":

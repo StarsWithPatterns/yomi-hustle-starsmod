@@ -22,7 +22,14 @@ The zip can be either:
 - **A plain mod zip**: copied as is. The card shows the first letter of the
   name instead of a picture.
 
-Commit `mods.json` and the zip, and push. Run it again to update a mod (it
+A mod over 95 MB is split into numbered parts (`<Name>.zip.001`, `.002`,
+...) because GitHub refuses files over 100 MB; the loader joins them again.
+
+New mods get a gold **NEW** tag on their card for 14 days after their
+`added` date (today, unless you pass `--added YYYY-MM-DD`; `--not-new` leaves
+it off). `"new": true` in `mods.json` keeps the tag on with no time limit.
+
+Commit `mods.json` and the zip (or its parts), and push. Run it again to update a mod (it
 keeps its place in the list). Reorder or remove mods by editing `mods.json`
 (delete the zip too when removing).
 
@@ -38,6 +45,10 @@ keeps its place in the list). Reorder or remove mods by editing `mods.json`
   "files": ["zVixen.zip"]
 }
 ```
+
+A split mod has `"parts": ["mods/Name.zip.001", ...]` and `"partSize"`
+(bytes in each part but the last) in place of `url`. `"added": "YYYY-MM-DD"`
+turns on the NEW tag.
 
 `url` is either relative to `mods.json` or a full link. `files` names the mod
 zip(s) inside the Workshop zip to install. A plain mod zip has `"file":
