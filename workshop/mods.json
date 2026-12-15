@@ -70,6 +70,39 @@
         "Cataclysm_V0,8,7.zip"
       ],
       "added": "2026-12-15"
+    },
+    {
+      "id": "Orchid",
+      "name": "Orchid [1.7]",
+      "description": "TBA",
+      "url": "mods/Orchid17.zip",
+      "size": 4752373,
+      "files": [
+        "orchid.zip"
+      ],
+      "added": "2026-12-15"
+    },
+    {
+      "id": "The Executioner",
+      "name": "The Executioner [UPDATE PART ONE]",
+      "description": "TBA",
+      "url": "mods/TheExecutionerUPDATEPARTONE.zip",
+      "size": 16090523,
+      "files": [
+        "The Executioner.zip"
+      ],
+      "added": "2026-12-15"
+    },
+    {
+      "id": "Diavolo",
+      "name": "The Mob Boss (Diavolo/JJBA Character)",
+      "description": "TBA",
+      "url": "mods/TheMobBossDiavoloJJBACharacter.zip",
+      "size": 12209682,
+      "files": [
+        "DiavoloChar.zip"
+      ],
+      "added": "2026-12-15"
     }
   ]
 }
