@@ -39,6 +39,37 @@
       "files": [
         "_FuriousFlowery.zip"
       ]
+    },
+    {
+      "id": "Yharim",
+      "name": "Yharim, The God Seeker",
+      "description": "TBA",
+      "size": 103030906,
+      "parts": [
+        "mods/YharimTheGodSeeker.zip.001",
+        "mods/YharimTheGodSeeker.zip.002"
+      ],
+      "partSize": 52428800,
+      "files": [
+        "Yharim(21126v1.4.0).zip"
+      ],
+      "added": "2026-12-15"
+    },
+    {
+      "id": "Cataclysm",
+      "name": "Cataclysm",
+      "description": "TBA",
+      "size": 119566165,
+      "parts": [
+        "mods/Cataclysm.zip.001",
+        "mods/Cataclysm.zip.002",
+        "mods/Cataclysm.zip.003"
+      ],
+      "partSize": 52428800,
+      "files": [
+        "Cataclysm_V0,8,7.zip"
+      ],
+      "added": "2026-12-15"
     }
   ]
 }

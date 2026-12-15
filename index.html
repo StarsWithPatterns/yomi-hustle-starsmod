@@ -49,7 +49,15 @@
 		.ws-mod { background: linear-gradient(180deg, #2a2d33, #1e2025); border-radius: 4px; padding: 10px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 		.ws-thumb { width: 90px; height: 90px; flex: none; background: #111 center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: #555; font-size: 30px; font-weight: bold; }
 		.ws-info { flex: 1; min-width: 0; }
-		.ws-title { font-size: 17px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+		.ws-title { font-size: 17px; color: #fff; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+		.ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+		.ws-new {
+			flex: none; font-size: 12px; font-weight: 800; letter-spacing: 1.5px; padding: 1px 6px 0; border: 1px solid #c9a227; border-radius: 3px;
+			background: linear-gradient(100deg, #b8860b 20%, #fff3b0 40%, #ffd700 50%, #b8860b 80%); background-size: 250% auto;
+			-webkit-background-clip: text; background-clip: text; color: transparent;
+			box-shadow: 0 0 6px rgba(255, 200, 40, .35); animation: ws-gold 2.5s linear infinite;
+		}
+		@keyframes ws-gold { from { background-position: 125% center; } to { background-position: -125% center; } }
 		.ws-desc { display: inline-block; background: #3a3d44; color: #c7cad1; font-size: 13px; padding: 4px 8px; border-radius: 3px; margin: 8px 0 6px; line-height: 1.35; max-width: 100%; box-sizing: border-box; }
 		.ws-size { font-size: 13px; color: #8f949c; }
 		.ws-mod button { flex: none; padding: 6px 12px; font-size: 13px; }
@@ -166,7 +174,10 @@
 		// downloads from other sites (CORS), such as raw.githubusercontent.com.
 		// A Workshop zip holds a Preview.png (shown on the card) and the mod
 		// zip(s) to install, listed in "files". Without "files", the zip itself
-		// is the mod and is saved under "file".
+		// is the mod and is saved under "file". A zip over GitHub's 100 MB
+		// limit is split into "parts" of "partSize" bytes, joined again here.
+		// A mod whose "added" date is less than NEW_DAYS old gets a gold NEW tag.
+		const NEW_DAYS = 14;
 		const WORKSHOP_INDEX = 'workshop/mods.json';
 		let workshop = null;
 		const previews = new Map();
@@ -180,9 +191,12 @@
 				if (!res.ok) throw new Error(`The Workshop list couldn't be loaded (${res.status}).`);
 				const base = new URL(WORKSHOP_INDEX, location.href);
 				workshop = ((await res.json()).mods || []).map((m) => {
-					const href = new URL(m.url, base).href;
+					const parts = m.parts && m.parts.map((p) => new URL(p, base).href);
+					const href = parts ? parts[0] : new URL(m.url, base).href;
 					const own = cleanName(m.file || decodeURIComponent(href.split('/').pop()));
-					return { ...m, href, installs: (m.files && m.files.length ? m.files : [own]).map(cleanName) };
+					const added = m.added ? Date.parse(m.added) : NaN;
+					const isNew = m.new === true || (added <= Date.now() && Date.now() - added < NEW_DAYS * 864e5);
+					return { ...m, href, parts, isNew, installs: (m.files && m.files.length ? m.files : [own]).map(cleanName) };
 				});
 				await renderWorkshop();
 			} catch (e) {
@@ -203,7 +217,7 @@
 		function loadPreview(m) {
 			if (!previews.has(m.href)) {
 				previews.set(m.href, (async () => {
-					const src = await WebportZip.urlSource(m.href, m.size);
+					const src = m.parts ? await WebportZip.partsSource(m.parts, m.partSize, m.size) : await WebportZip.urlSource(m.href, m.size);
 					const entries = (await WebportZip.list(src)).filter((e) => WebportZip.base(e.name).toLowerCase() === 'preview.png');
 					if (!entries.length) return '';
 					entries.sort((a, b) => a.name.split('/').length - b.name.split('/').length);
@@ -240,8 +254,18 @@
 				info.className = 'ws-info';
 				const title = document.createElement('div');
 				title.className = 'ws-title';
-				title.textContent = m.name;
-				title.title = m.name;
+				const name = document.createElement('span');
+				name.className = 'ws-name';
+				name.textContent = m.name;
+				name.title = m.name;
+				title.appendChild(name);
+				if (m.isNew) {
+					const tag = document.createElement('span');
+					tag.className = 'ws-new';
+					tag.textContent = 'NEW';
+					tag.title = 'Recently added';
+					title.appendChild(tag);
+				}
 				const desc = document.createElement('div');
 				desc.className = 'ws-desc';
 				desc.textContent = m.description || '';
@@ -266,12 +290,17 @@
 			btn.disabled = true;
 			btn.textContent = 'Downloading...';
 			try {
-				let res;
-				try { res = await fetch(m.href); } catch (e) {
-					throw new Error(`${m.name} couldn't be downloaded. Its host may not allow downloads from other sites.`);
+				const pieces = [];
+				for (const [i, url] of (m.parts || [m.href]).entries()) {
+					if (m.parts) btn.textContent = `Downloading ${i + 1}/${m.parts.length}...`;
+					let res;
+					try { res = await fetch(url); } catch (e) {
+						throw new Error(`${m.name} couldn't be downloaded. Its host may not allow downloads from other sites.`);
+					}
+					if (!res.ok) throw new Error(`${m.name} couldn't be downloaded (${res.status}).`);
+					pieces.push(await res.blob());
 				}
-				if (!res.ok) throw new Error(`${m.name} couldn't be downloaded (${res.status}).`);
-				const blob = await res.blob();
+				const blob = pieces.length === 1 ? pieces[0] : new Blob(pieces, { type: 'application/zip' });
 				let files;
 				if (m.files && m.files.length) {
 					btn.textContent = 'Unpacking...';
