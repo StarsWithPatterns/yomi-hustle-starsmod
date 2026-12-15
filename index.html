@@ -62,6 +62,9 @@
 		.ws-size { font-size: 13px; color: #8f949c; }
 		.ws-mod button { flex: none; padding: 6px 12px; font-size: 13px; }
 		.ws-mod button.installed { background: #2e7d4f; }
+		#ws-pages { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+		#ws-pages button { background: #333; padding: 6px 12px; font-size: 13px; min-width: 34px; }
+		#ws-pages button.current { background: #2d6cdf; }
 		#ws-add-zip { color: #8ab4ff; text-decoration: underline; cursor: pointer; }
 	</style>
 </head>
@@ -108,6 +111,7 @@
 				<p><small>Press Install to add a mod to your mods list. Installed mods load the next time you press Play.</small></p>
 				<input type="search" id="ws-search" placeholder="Search mods" />
 				<div id="ws-list"><p><small>Loading the Workshop...</small></p></div>
+				<div id="ws-pages" hidden></div>
 				<p><small><label for="mod-files" id="ws-add-zip">Or add from zip</label></small></p>
 				<input type="file" id="mod-files" accept=".zip" multiple />
 			</div>
@@ -178,6 +182,8 @@
 		// limit is split into "parts" of "partSize" bytes, joined again here.
 		// A mod whose "added" date is less than NEW_DAYS old gets a gold NEW tag.
 		const NEW_DAYS = 14;
+		const PER_PAGE = 6;
+		let wsPage = 0;
 		const WORKSHOP_INDEX = 'workshop/mods.json';
 		let workshop = null;
 		const previews = new Map();
@@ -241,7 +247,10 @@
 				p.firstChild.textContent = workshop.length ? 'No mods match that search.' : 'The Workshop is empty for now.';
 				list.appendChild(p);
 			}
-			for (const m of shown) {
+			const pageCount = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+			wsPage = Math.min(wsPage, pageCount - 1);
+			renderPages(pageCount);
+			for (const m of shown.slice(wsPage * PER_PAGE, (wsPage + 1) * PER_PAGE)) {
 				const card = document.createElement('div');
 				card.className = 'ws-mod';
 				const thumb = document.createElement('div');
@@ -285,6 +294,25 @@
 			}
 		}
 
+		// Page buttons under the cards: Prev, 1, 2, ..., Next.
+		function renderPages(count) {
+			const bar = $('ws-pages');
+			bar.textContent = '';
+			bar.hidden = count < 2;
+			const go = (n) => { wsPage = n; renderWorkshop(); $('ws-search').scrollIntoView({ block: 'nearest' }); };
+			const add = (label, n, opts = {}) => {
+				const b = document.createElement('button');
+				b.textContent = label;
+				b.disabled = !!opts.disabled;
+				if (opts.current) { b.classList.add('current'); b.setAttribute('aria-current', 'page'); }
+				b.addEventListener('click', () => go(n));
+				bar.appendChild(b);
+			};
+			add('‹ Prev', wsPage - 1, { disabled: wsPage === 0 });
+			for (let i = 0; i < count; i++) add(String(i + 1), i, { current: i === wsPage });
+			add('Next ›', wsPage + 1, { disabled: wsPage >= count - 1 });
+		}
+
 		async function installWorkshopMod(m, btn) {
 			$('error').textContent = '';
 			btn.disabled = true;
@@ -325,7 +353,7 @@
 
 		$('open-workshop').addEventListener('click', () => document.querySelector('.tabs button[data-tab=tab-workshop]').click());
 
-		$('ws-search').addEventListener('input', () => renderWorkshop());
+		$('ws-search').addEventListener('input', () => { wsPage = 0; renderWorkshop(); });
 
 		$('mod-files').addEventListener('change', async (ev) => {
 			const files = [...ev.target.files];
