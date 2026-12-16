@@ -13,7 +13,7 @@
 window.ModioWorkshop = (() => {
 	const PER_PAGE = 12;
 	const DEFAULTS_URL = 'workshop/modio.json';
-	const LS_KEY = 'modio-key', LS_GAME = 'modio-game', LS_INSTALLED = 'modio-installed';
+	const LS_KEY = 'modio-key', LS_GAME = 'modio-game', LS_BASE = 'modio-base', LS_INSTALLED = 'modio-installed';
 	let ui, defaults = null, game = null, page = 0, total = 0, loading = 0, mods = [];
 
 	const store = {
@@ -33,11 +33,30 @@ window.ModioWorkshop = (() => {
 		return defaults;
 	}
 
-	const apiKey = () => store.get(LS_KEY) || defaults.apiKey || '';
+	// Pasted keys often carry spaces or line breaks; a key never has any.
+	const cleanKey = (k) => String(k || '').replace(/\s+/g, '');
+	const apiKey = () => cleanKey(store.get(LS_KEY) || defaults.apiKey);
+	// The "API path" shown on mod.io/me/access, such as https://u-123.modapi.io/v1.
+	const cleanBase = (b) => {
+		b = String(b || '').trim().replace(/\/+$/, '');
+		if (!b) return '';
+		if (!/^https?:\/\//i.test(b)) b = 'https://' + b;
+		if (!/\/v1$/.test(b)) b += '/v1';
+		return b;
+	};
+	const apiBase = () => cleanBase(store.get(LS_BASE)) || defaults.apiBase;
+
+	// Says what's wrong with a key before mod.io does, or '' if it looks right.
+	function keyProblem(k) {
+		if (!k) return 'Enter your mod.io API key to start.';
+		if (/^eyJ/.test(k) || k.length > 64) return "That looks like an OAuth access token, not an API key. On mod.io/me/access, copy the 32-character value under \"API Key\" instead.";
+		if (!/^[0-9a-z]{32}$/i.test(k)) return `An API key is 32 letters and numbers, but this one is ${k.length} characters${/[^0-9a-z]/i.test(k) ? ' and has other symbols in it' : ''}. Copy the whole key from mod.io/me/access again.`;
+		return '';
+	}
 	const gameText = () => store.get(LS_GAME) || defaults.game || '';
 
 	async function api(path, params = {}) {
-		const url = new URL(defaults.apiBase + path);
+		const url = new URL(apiBase() + path);
 		for (const [k, v] of Object.entries(params)) if (v !== '' && v != null) url.searchParams.set(k, v);
 		url.searchParams.set('api_key', apiKey());
 		let res;
@@ -48,7 +67,7 @@ window.ModioWorkshop = (() => {
 		try { body = await res.json(); } catch (e) { /* not JSON */ }
 		if (!res.ok) {
 			const msg = body && body.error && body.error.message;
-			if (res.status === 401) throw new Error(`mod.io didn't accept the API key${msg ? `: ${msg}` : '.'}`);
+			if (res.status === 401) throw new Error("mod.io didn't accept the API key. Check that you copied the whole \"API Key\" from mod.io/me/access (not the OAuth token, and not the key's name), that it hasn't been deleted there, and that it's for mod.io and not test.mod.io. If mod.io/me/access shows an \"API path\", put it in the API path box too." + (msg ? ` (mod.io said: ${msg})` : ''));
 			if (res.status === 429) throw new Error('mod.io says too many requests. Wait a minute and try again.');
 			const err = new Error(`mod.io error ${res.status}${msg ? `: ${msg}` : ''}`);
 			err.status = res.status;
@@ -90,10 +109,11 @@ window.ModioWorkshop = (() => {
 		await loadDefaults();
 		if (!ui.$('mio-key').value) ui.$('mio-key').value = store.get(LS_KEY);
 		if (!ui.$('mio-game').value) ui.$('mio-game').value = gameText();
+		if (!ui.$('mio-base').value) ui.$('mio-base').value = store.get(LS_BASE);
 		if (game) return render();
-		if (!apiKey() || !gameText()) {
+		if (keyProblem(apiKey()) || !gameText()) {
 			ui.$('mio-settings').open = true;
-			return message(apiKey() ? 'Enter the game to browse in Settings.' : 'Enter your mod.io API key in Settings to start.');
+			return message(keyProblem(apiKey()) || 'Enter the game to browse in Settings.', apiKey() ? '#f77' : '');
 		}
 		await start();
 	}
@@ -265,9 +285,12 @@ window.ModioWorkshop = (() => {
 		const $ = ui.$;
 		$('mio-save').addEventListener('click', async () => {
 			await loadDefaults();
-			store.set(LS_KEY, $('mio-key').value.trim());
+			$('mio-key').value = cleanKey($('mio-key').value);
+			store.set(LS_KEY, $('mio-key').value);
 			store.set(LS_GAME, $('mio-game').value.trim());
-			if (!apiKey()) return message('Enter your mod.io API key to start.', '#f77');
+			store.set(LS_BASE, cleanBase($('mio-base').value));
+			const bad = keyProblem(apiKey());
+			if (bad) return message(bad, '#f77');
 			if (!gameText()) return message('Enter the game to browse.', '#f77');
 			await start();
 		});

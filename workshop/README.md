@@ -74,7 +74,8 @@ its REST API, and Download adds the chosen mod to the player's mods list. A
 mod zip (one with `_metadata` at its top) is added as is; a zip that only
 wraps other zips, like a Steam Workshop folder, has the inner zips added.
 
-It needs a mod.io API key (free, read-only, from https://mod.io/me/access) and
+It needs a mod.io API key (free, read-only, the 32-character "API Key" from
+https://mod.io/me/access, not an OAuth token) and
 the game to browse: a game ID, a mod.io game link (`https://mod.io/g/<name>`),
 or its name. Players enter these in the tab's Settings, and they're saved in
 their browser. To set them for everyone, fill in `workshop/modio.json`:
