@@ -4,6 +4,7 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, user-scalable=no" />
 	<title>YOMI Hustle web loader</title>
+	<link rel="stylesheet" href="webport/charbuilder.css" />
 	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 	<style>
 		html, body { margin: 0; height: 100%; background: #111; color: #e8e8e8; font-family: system-ui, sans-serif; }
@@ -80,6 +81,7 @@
 		<div class="tabs" role="tablist">
 			<button class="active" data-tab="tab-play" role="tab">Play</button>
 			<button data-tab="tab-workshop" role="tab">Workshop</button>
+			<button data-tab="tab-builder" role="tab" id="builder-tab" hidden title="Experimental">Hustle Character Builder</button>
 		</div>
 
 		<div id="tab-play">
@@ -118,6 +120,8 @@
 			</div>
 		</div>
 
+		<div id="tab-builder" hidden></div>
+
 		<div id="status"></div>
 		<div id="error"></div>
 	</div>
@@ -137,6 +141,7 @@
 	<script src="webport/pck.js"></script>
 	<script src="webport/storage.js"></script>
 	<script src="webport/zipread.js"></script>
+	<script src="webport/charbuilder.js"></script>
 	<script>
 	(async () => {
 		const $ = (id) => document.getElementById(id);
@@ -144,6 +149,7 @@
 		const fail = (e) => { console.error(e); $('error').textContent = (e && e.message) || String(e); status(''); };
 
 		async function refresh() {
+			CharBuilder.invalidate();
 			const meta = await WebportStorage.getGameMeta();
 			$('game-name').textContent = meta ? `${meta.name} (${(meta.size / 1048576).toFixed(1)} MB)` : 'none yet';
 			$('play').disabled = !meta;
@@ -170,7 +176,9 @@
 					$(o.dataset.tab).hidden = o !== b;
 				}
 				$('setup').classList.toggle('wide', b.dataset.tab === 'tab-workshop');
+				$('setup').classList.toggle('xwide', b.dataset.tab === 'tab-builder');
 				if (b.dataset.tab === 'tab-workshop') loadWorkshop();
+				if (b.dataset.tab === 'tab-builder') CharBuilder.open().catch(fail);
 			});
 		}
 
@@ -351,6 +359,25 @@
 			btn.disabled = false;
 			await renderWorkshop();
 		}
+
+		// Hustle Character Builder: an experimental tab that stays hidden until
+		// Z, X and C are held down together.
+		CharBuilder.init({ $, status, fail, refresh });
+		const held = new Set();
+		window.addEventListener('keydown', (ev) => {
+			if (!['KeyZ', 'KeyX', 'KeyC'].includes(ev.code)) return;
+			held.add(ev.code);
+			if (held.size === 3 && $('setup').style.display !== 'none') {
+				held.clear();
+				const tab = $('builder-tab');
+				const first = tab.hidden;
+				tab.hidden = false;
+				if (first || !tab.classList.contains('active')) tab.click();
+				if (first) status('Experimental feature unlocked: Hustle Character Builder.');
+			}
+		});
+		window.addEventListener('keyup', (ev) => held.delete(ev.code));
+		window.addEventListener('blur', () => held.clear());
 
 		$('open-workshop').addEventListener('click', () => document.querySelector('.tabs button[data-tab=tab-workshop]').click());
 
