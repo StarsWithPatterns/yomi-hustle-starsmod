@@ -66,23 +66,3 @@ zip(s) inside the Workshop zip to install. A plain mod zip has `"file":
   other sites (CORS). Files in another GitHub repo work through
   `https://raw.githubusercontent.com/<owner>/<repo>/main/<file>`; GitHub
   release downloads, Google Drive and Steam Workshop links do not.
-
-## Mod.io Workshop
-
-The **Mod.io Workshop** tab browses mods on [mod.io](https://mod.io) through
-its REST API, and Download adds the chosen mod to the player's mods list. A
-mod zip (one with `_metadata` at its top) is added as is; a zip that only
-wraps other zips, like a Steam Workshop folder, has the inner zips added.
-
-It needs a mod.io API key (free, read-only, the 32-character "API Key" from
-https://mod.io/me/access, not an OAuth token) and
-the game to browse: a game ID, a mod.io game link (`https://mod.io/g/<name>`),
-or its name. Players enter these in the tab's Settings, and they're saved in
-their browser. To set them for everyone, fill in `workshop/modio.json`:
-
-```json
-{ "apiKey": "", "game": "", "apiBase": "https://api.mod.io/v1" }
-```
-
-If mod.io won't let the page download a file directly, the download opens in
-a new tab instead, and the player adds the saved zip with "Or add from zip".
