@@ -55,13 +55,32 @@ window.ModioWorkshop = (() => {
 	}
 	const gameText = () => store.get(LS_GAME) || defaults.game || '';
 
-	async function api(path, params = {}) {
-		const url = new URL(apiBase() + path);
+	async function send(base, path, params) {
+		let url;
+		try { url = new URL(base + path); } catch (e) { return null; }
 		for (const [k, v] of Object.entries(params)) if (v !== '' && v != null) url.searchParams.set(k, v);
 		url.searchParams.set('api_key', apiKey());
-		let res;
-		try { res = await fetch(url, { headers: { Accept: 'application/json' } }); } catch (e) {
-			throw new Error("Couldn't reach mod.io. Check your connection, or mod.io may be blocking requests from this site.");
+		try { return await fetch(url, { headers: { Accept: 'application/json' } }); } catch (e) { return null; }
+	}
+
+	async function api(path, params = {}) {
+		const custom = apiBase() !== defaults.apiBase;
+		let res = await send(apiBase(), path, params);
+		// A wrong API path, or one that doesn't allow requests from other
+		// sites, fails before any answer comes back. The main address does,
+		// so fall back to it and forget the API path.
+		if (!res && custom) {
+			res = await send(defaults.apiBase, path, params);
+			if (res) {
+				store.set(LS_BASE, '');
+				if (ui.$('mio-base')) ui.$('mio-base').value = '';
+				console.warn('mod.io API path did not answer; using', defaults.apiBase);
+			}
+		}
+		if (!res) {
+			throw new Error(custom
+				? "Couldn't reach mod.io with that API path or the main address. Check your connection, then try clearing the API path box in Settings."
+				: "Couldn't reach mod.io. Check your connection, or an ad blocker or school/work network may be blocking mod.io.");
 		}
 		let body = null;
 		try { body = await res.json(); } catch (e) { /* not JSON */ }
