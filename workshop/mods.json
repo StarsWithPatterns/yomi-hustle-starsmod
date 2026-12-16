@@ -85,7 +85,7 @@
     {
       "id": "The Executioner",
       "name": "The Executioner [UPDATE PART ONE]",
-      "description": "\"You execution has been scheduled, prepare to die.\" -Executioner",
+      "description": "\"Your execution has been scheduled, prepare to die.\" -Executioner",
       "url": "mods/TheExecutionerUPDATEPARTONE.zip",
       "size": 16090523,
       "files": [
@@ -106,7 +106,7 @@
     },
     {
       "id": "AI Opponent",
-      "name": "General AI - ALL CHARACTERS OPPONENT",
+      "name": "General AI",
       "description": "A mod that can control and play any character against you! Could cause lag.",
       "url": "mods/GeneralAI-ALLCHARACTERSOPPONENT.zip",
       "size": 832480,
