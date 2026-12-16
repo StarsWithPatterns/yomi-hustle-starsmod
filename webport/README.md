@@ -33,6 +33,35 @@ already scans. Steam Workshop and mod.io downloads don't work on the web. The
 page's Workshop tab installs mods listed in `workshop/mods.json` (see
 `workshop/README.md`).
 
+## Hustle Character Builder (experimental)
+
+Hold **Z + X + C** together on the loader page to show a hidden
+**Hustle Character Builder** tab (`webport/charbuilder.js`, `charbuilder.css`).
+It stays hidden until then, each visit.
+
+- **Sprites:** every character scene in the player's game file (the base
+  cast) and in every mod on their mods list is read for its SpriteFrames, so
+  animations show up by name. Frames from a character drawn with a different
+  sprite offset or scale are redrawn so they line up.
+- **Body:** the animations every fighter needs (idle, jumps, dashes, hurt,
+  parry, throws...). "Copy body" fills them from one character; each can be
+  swapped. An empty one borrows a similar one (Fall uses Jump, and so on).
+- **Moves:** an animation, its timing, kind (attack, special, super...),
+  where it can be used, meter cost and a list of timeline blocks: hitboxes
+  (drag them on the preview), pushes, teleports, stops, invincibility and
+  sounds.
+- **Output:** a normal character mod, `HCB_<Name>.zip`, laid out like other
+  character mods: `<folder>/<Name>.tscn` extends `res://characters/BaseChar.tscn`,
+  `CharacterSelect.gd` adds it with `addCustomChar`, and moves run
+  `MoveState.gd` (a `CharacterState` that plays the timeline). Base-game
+  frames are used from the game; others are copied in as PNG plus a `.stex`
+  in `.import/`. `builder.json` in the zip holds the builder's data, so the
+  character can be opened again from the Open menu. "Save to my mods" adds
+  it to the mods list; "Download .zip" saves it to share or put in the
+  desktop game's `mods` folder.
+
+Drafts are kept in the browser's localStorage (`hcb-drafts`).
+
 ## Adding a patch
 
 Put the file in `webport/patch/`, map its `res://` path in `manifest.json`
