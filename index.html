@@ -66,6 +66,19 @@
 		#ws-pages button { background: #333; padding: 6px 12px; font-size: 13px; min-width: 34px; }
 		#ws-pages button.current { background: #2d6cdf; }
 		#ws-add-zip { color: #8ab4ff; text-decoration: underline; cursor: pointer; }
+		.mio-form { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 10px 0; }
+		.mio-form input, #mio-sort { padding: 8px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; min-width: 0; }
+		#mio-search-row { display: flex; gap: 8px; margin-top: 10px; }
+		#mio-search-row input { flex: 1; padding: 9px 10px; border-radius: 6px; border: 1px solid #444; background: #111; color: #eee; font-size: 14px; min-width: 0; }
+		#mio-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; margin: 14px 0; }
+		#mio-list > p { grid-column: 1 / -1; margin: 0; }
+		#mio-list .ws-thumb { width: 160px; height: 90px; }
+		#mio-pages { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+		#mio-pages button { background: #333; padding: 6px 12px; font-size: 13px; }
+		#mio-pages[hidden], #ws-pages[hidden] { display: none; }
+		#mio-game-name { color: #9ad; }
+		.ws-name a { color: inherit; text-decoration: none; }
+		.ws-name a:hover { text-decoration: underline; }
 	</style>
 </head>
 <body>
@@ -79,6 +92,7 @@
 		<div class="tabs" role="tablist">
 			<button class="active" data-tab="tab-play" role="tab">Play</button>
 			<button data-tab="tab-workshop" role="tab">Workshop</button>
+			<button data-tab="tab-modio" role="tab">Mod.io Workshop</button>
 		</div>
 
 		<div id="tab-play">
@@ -117,6 +131,36 @@
 			</div>
 		</div>
 
+		<div id="tab-modio" hidden>
+			<div class="box">
+				<div><b>Mod.io Workshop</b></div>
+				<p class="mods-warning"><b>You MUST enable mods inside the game's settings</b>, or your mods won't load. After turning them on, restart the game.</p>
+				<p><small>Browse mods on <a href="https://mod.io" target="_blank" rel="noopener" style="color:#8ab4ff">mod.io</a> and press Download to add one to your mods list. This needs a mod.io API key (free, from <a href="https://mod.io/me/access" target="_blank" rel="noopener" style="color:#8ab4ff">mod.io/me/access</a>) and the game to browse. They're saved in this browser.</small></p>
+				<details id="mio-settings">
+					<summary>Settings <span id="mio-game-name"></span></summary>
+					<div class="mio-form">
+						<label for="mio-key">API key</label>
+						<input type="password" id="mio-key" placeholder="32-character mod.io API key" autocomplete="off" />
+						<label for="mio-game">Game</label>
+						<input type="text" id="mio-game" placeholder="Game ID, mod.io game link, or name" />
+					</div>
+					<div class="row"><button class="secondary" id="mio-save">Save and load mods</button></div>
+				</details>
+				<div id="mio-search-row">
+					<input type="search" id="mio-search" placeholder="Search mod.io" />
+					<select id="mio-sort" title="Sort">
+						<option value="-popular">Popular</option>
+						<option value="-date_live">Newest</option>
+						<option value="-downloads_total">Most downloaded</option>
+						<option value="-rating">Top rated</option>
+						<option value="name">Name</option>
+					</select>
+				</div>
+				<div id="mio-list"><p><small>Open Settings and enter your API key and game to start.</small></p></div>
+				<div id="mio-pages" hidden></div>
+			</div>
+		</div>
+
 		<div id="status"></div>
 		<div id="error"></div>
 	</div>
@@ -136,6 +180,7 @@
 	<script src="webport/pck.js"></script>
 	<script src="webport/storage.js"></script>
 	<script src="webport/zipread.js"></script>
+	<script src="webport/modio.js"></script>
 	<script>
 	(async () => {
 		const $ = (id) => document.getElementById(id);
@@ -168,8 +213,9 @@
 					o.classList.toggle('active', o === b);
 					$(o.dataset.tab).hidden = o !== b;
 				}
-				$('setup').classList.toggle('wide', b.dataset.tab === 'tab-workshop');
+				$('setup').classList.toggle('wide', b.dataset.tab !== 'tab-play');
 				if (b.dataset.tab === 'tab-workshop') loadWorkshop();
+				if (b.dataset.tab === 'tab-modio') ModioWorkshop.open();
 			});
 		}
 
@@ -350,6 +396,8 @@
 			btn.disabled = false;
 			await renderWorkshop();
 		}
+
+		ModioWorkshop.init({ $, status, fail, refresh, cleanName, fmtSize });
 
 		$('open-workshop').addEventListener('click', () => document.querySelector('.tabs button[data-tab=tab-workshop]').click());
 
