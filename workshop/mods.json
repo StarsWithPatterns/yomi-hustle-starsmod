@@ -43,7 +43,7 @@
     {
       "id": "Yharim",
       "name": "Yharim, The God Seeker",
-      "description": "TBA",
+      "description": "\"Ozzatron i will locate you.\"",
       "size": 103030906,
       "parts": [
         "mods/YharimTheGodSeeker.zip.001",
@@ -58,7 +58,7 @@
     {
       "id": "Cataclysm",
       "name": "Cataclysm",
-      "description": "TBA",
+      "description": "Blood Fiend Clone",
       "size": 119566165,
       "parts": [
         "mods/Cataclysm.zip.001",
@@ -74,7 +74,7 @@
     {
       "id": "Orchid",
       "name": "Orchid [1.7]",
-      "description": "TBA",
+      "description": "\"Even a Gardener can be a formidable foe y'know.\" -Orchid",
       "url": "mods/Orchid17.zip",
       "size": 4752373,
       "files": [
@@ -85,7 +85,7 @@
     {
       "id": "The Executioner",
       "name": "The Executioner [UPDATE PART ONE]",
-      "description": "TBA",
+      "description": "\"You execution has been scheduled, prepare to die.\" -Executioner",
       "url": "mods/TheExecutionerUPDATEPARTONE.zip",
       "size": 16090523,
       "files": [
@@ -96,13 +96,24 @@
     {
       "id": "Diavolo",
       "name": "The Mob Boss (Diavolo/JJBA Character)",
-      "description": "TBA",
+      "description": "\"Do you understand, Doppio!? I must crush my fear! Now is the time... I must overcome it right now! That is what it means to live!\" -Diavolo",
       "url": "mods/TheMobBossDiavoloJJBACharacter.zip",
       "size": 12209682,
       "files": [
         "DiavoloChar.zip"
       ],
       "added": "2026-12-15"
+    },
+    {
+      "id": "AI Opponent",
+      "name": "General AI - ALL CHARACTERS OPPONENT",
+      "description": "A mod that can control and play any character against you! Could cause lag.",
+      "url": "mods/GeneralAI-ALLCHARACTERSOPPONENT.zip",
+      "size": 832480,
+      "files": [
+        "AIController.zip"
+      ],
+      "added": "2026-12-16"
     }
   ]
 }
