@@ -29,9 +29,9 @@ New mods get a gold **NEW** tag on their card for 14 days after their
 `added` date (today, unless you pass `--added YYYY-MM-DD`; `--not-new` leaves
 it off). `"new": true` in `mods.json` keeps the tag on with no time limit.
 
-Commit `mods.json` and the zip (or its parts), and push. Run it again to update a mod (it
-keeps its place in the list). Reorder or remove mods by editing `mods.json`
-(delete the zip too when removing).
+Commit `mods.json` and the zip (or its parts), and push. Run it again to update a mod.
+The Workshop always lists mods A-Z by name, whatever their order in `mods.json`.
+Remove a mod by deleting its entry from `mods.json` (and its zip).
 
 ## Entry format
 

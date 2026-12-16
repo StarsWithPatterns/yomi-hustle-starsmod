@@ -213,6 +213,8 @@
 					const isNew = m.new === true || (added <= Date.now() && Date.now() - added < NEW_DAYS * 864e5);
 					return { ...m, href, parts, isNew, installs: (m.files && m.files.length ? m.files : [own]).map(cleanName) };
 				});
+				// Always list mods A-Z by name, whatever order mods.json has.
+				workshop.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
 				await renderWorkshop();
 			} catch (e) {
 				workshop = null;
